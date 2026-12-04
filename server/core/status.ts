@@ -1407,6 +1407,11 @@ export function createStatusHub<Owner, Lease>({ options, devices, preferences, c
     },
     onPaneMoved: (from, to, status) => {
       moveBuiltInBrowserToken(from, to);
+      // Keep the roster this reconcile reads in step with the move: a snapshot taken while the next move is in
+      // flight already shows the newer pane, and it must transfer the grant from where the grant is now.
+      for (const [terminal, pane] of alertRoster) {
+        if (pane === from) alertRoster.set(terminal, to);
+      }
       sidebarTurns.vacated(from);
       options.paneVacated?.(from);
       const renumber = finishes.moved(from, to);

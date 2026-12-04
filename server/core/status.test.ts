@@ -88,6 +88,37 @@ it.each(["move event first", "roster first"] as const)("keeps a moved pane's bro
   }
 });
 
+it("keeps the grant across two moves when a roster already shows the newer pane", () => {
+  hub();
+  const dir = mkdtempSync(join(root, "browser-move-twice-"));
+  const door = join(dir, "cdp.json");
+  writeFileSync(door, JSON.stringify({ port: 4321 }));
+  readBrowserToolSetting(() => ({ claude: "ovis" }), dir, { enabled: () => true, door: () => door, tokensDir: dir, command: ["ovis", "browser-cdp"] });
+  const first = { ...claude, pane_id: "browser-one", terminal_id: "browser-terminal", agent_status: "idle" };
+  const second = { ...first, pane_id: "browser-two" };
+  const third = { ...first, pane_id: "browser-three" };
+  try {
+    const args = withBrowserTool("claude", [], "linux", builtInBrowserFor("claude", first.pane_id));
+    const config = args?.[1];
+    if (!config) throw new Error("The launch did not get a browser config");
+    const tool = JSON.parse(readFileSync(config, "utf8")).mcpServers["ovis-browser"];
+    const tokenFile = tool.args[tool.args.indexOf("--token-file") + 1] as string;
+    const owner = () => tokenOwner(dir, readFileSync(tokenFile, "utf8"))?.pane;
+    const issued = Date.now();
+    handlers.onBaseline([first], new Set(), issued + 1);
+    // The first move is heard, the second is still in flight while the roster shows its pane.
+    handlers.onPaneMoved(first.pane_id, second.pane_id, "idle");
+    handlers.onBaseline([third], new Set(), issued + 2);
+    expect(existsSync(config)).toBe(true);
+    expect(owner()).toBe(third.pane_id);
+    // The late move event for the pane the grant already left changes nothing.
+    handlers.onPaneMoved(second.pane_id, third.pane_id, "idle");
+    expect(owner()).toBe(third.pane_id);
+  } finally {
+    readBrowserToolSetting(() => undefined, dir);
+  }
+});
+
 it.skipIf(process.platform !== "linux")("exposes a Copilot badge change without announcing a Chat session change", async () => {
   jest.useFakeTimers();
   const h = hub(undefined, undefined, undefined, () => "copilot-herdr");
