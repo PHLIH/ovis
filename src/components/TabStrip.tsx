@@ -27,6 +27,7 @@ import { useMediaQuery } from "../lib/useMediaQuery.ts";
 import { SHEET_QUERY } from "../lib/sheets.ts";
 import { useTabReorder } from "../lib/useTabReorder.ts";
 import { indicatorGlyph, paneStatus, rollupStatus, STATUS_WORD, type KnownStatus } from "../lib/status.ts";
+import { useSidebarActivity } from "../lib/sidebarActivity.tsx";
 import { useSettings } from "../lib/settings.ts";
 import { AgentMark } from "./AgentMark.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
@@ -81,6 +82,7 @@ export function TabStrip({ snapshot, workspace, selectedPane, onSelectPane, onNe
   const t = useT();
   const { settings } = useSettings();
   const machineId = useMachineId();
+  const activity = useSidebarActivity();
   // a tab holding a locked pinned agent (lib/paneLocks.ts) is closed from no button, key or click here
   const paneLocked = usePaneLocked(machineId);
   const pressPane = useContext(PanePressContext);
@@ -469,7 +471,7 @@ export function TabStrip({ snapshot, workspace, selectedPane, onSelectPane, onNe
     const pane = opens?.agent ? opens : panesOf(tab).find((candidate) => candidate.agent);
     return pane?.display_agent?.trim() || pane?.agent || null;
   };
-  const statusOf = (tab: HerdrTab): KnownStatus => rollupStatus(panesOf(tab).map((pane) => paneStatus(pane as HerdrPane)));
+  const statusOf = (tab: HerdrTab): KnownStatus => rollupStatus(panesOf(tab).map((pane) => activity.status(machineId, pane as HerdrPane)));
   const statusMark = (status: KnownStatus): ReactNode => settings.statusIndicators === "classic"
     ? <span className="tab-strip-dot" data-status={status} aria-hidden="true" />
     : <span className="tab-strip-dot tab-strip-glyph" data-status={status} aria-hidden="true">{indicatorGlyph(status, settings.statusIndicators)}</span>;
