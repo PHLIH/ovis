@@ -26,7 +26,7 @@ import { usePaneLocked } from "../lib/paneLocks.ts";
 import { useMediaQuery } from "../lib/useMediaQuery.ts";
 import { SHEET_QUERY } from "../lib/sheets.ts";
 import { useTabReorder } from "../lib/useTabReorder.ts";
-import { indicatorGlyph, paneStatus, rollupStatus, STATUS_WORD, type KnownStatus } from "../lib/status.ts";
+import { indicatorGlyph, knownStatus, paneStatus, rollupStatus, STATUS_WORD, type KnownStatus } from "../lib/status.ts";
 import { useSidebarActivity } from "../lib/sidebarActivity.tsx";
 import { useSettings } from "../lib/settings.ts";
 import { AgentMark } from "./AgentMark.tsx";
@@ -532,7 +532,9 @@ export function TabStrip({ snapshot, workspace, selectedPane, onSelectPane, onNe
     const own = snapshot.panes.filter((pane) => pane.tab_id === tab.tab_id);
     const what = own.length === 1 && own[0] ? displayPaneTitle(own[0]) : t("{n} panes", { n: own.length });
     // a turn that waits on its background work would lose that work too
-    const busy = panesOf(tab).some((pane) => { const status = paneStatus(pane as HerdrPane); return status === "working" || status === "blocked" || status === "waiting"; });
+    // also one the strip draws at work while herdr still reads it at rest: the tab's own mark says it is
+    const atWork = (status: KnownStatus): boolean => status === "working" || status === "blocked" || status === "waiting";
+    const busy = panesOf(tab).some((pane) => atWork(paneStatus(pane as HerdrPane)) || atWork(knownStatus(activity.status(machineId, pane as HerdrPane))));
     if (tabs.length > 1 && !busy) {
       void close(tab).catch((reason: unknown) => setError(t("Close failed: {reason}", { reason: said(reason) })));
       return;
